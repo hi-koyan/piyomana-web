@@ -1,0 +1,29 @@
+services:
+  # 1. データベース
+  db:
+    image: postgres:17  # 💡 18 から 17 に変更
+    container_name: baby-log-db
+    restart: always
+    environment:
+      POSTGRES_USER: baby_user
+      POSTGRES_PASSWORD: baby_password
+      POSTGRES_DB: babylog
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # 2. Webアプリケーション
+  web:
+    build: .
+    container_name: baby-log-web
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  postgres_data:

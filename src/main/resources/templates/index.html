@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>ぴよマナ育児記録（プロトタイプ）</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; background-color: #f9f9f9; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        form { margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #eee; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        select, input[type="text"], input[type="datetime-local"] { width: 100%; padding: 8px; box-sizing: border-box; }
+        
+        /* ボタン基本 */
+        button { padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-submit { background-color: #4CAF50; color: white; }
+        .btn-submit:hover { background-color: #45a049; }
+        .btn-edit { background-color: #008CBA; color: white; padding: 4px 8px; font-size: 0.85em; margin-left: 10px; border-radius: 3px; }
+        .btn-danger { background-color: #f44336; color: white; }
+        .btn-danger:hover { background-color: #da190b; }
+        
+        /* クイックパネル */
+        .quick-register-panel { background-color: #f0f7f4; padding: 15px; border-radius: 6px; margin-bottom: 25px; border: 1px solid #e0efe8; }
+        .quick-register-title { font-size: 0.95em; font-weight: bold; color: #2e6f40; margin-bottom: 10px; }
+        .quick-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-quick { background-color: #ffffff; color: #333; border: 2px solid #4CAF50; padding: 10px 16px; font-size: 1.05em; }
+        .btn-quick:hover { background-color: #4CAF50; color: white; transform: translateY(-1px); }
+
+        /* 💡 2カラムレイアウト（タイムラインと全削除ボタン） */
+        .main-content { display: flex; gap: 30px; margin-top: 20px; }
+        .timeline-section { flex: 3; }
+        .management-section { flex: 1; border-left: 1px solid #eee; padding-left: 20px; }
+
+        ul { list-style: none; padding: 0; }
+        li { padding: 12px 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .time { color: #888; font-size: 0.9em; }
+        .type { font-weight: bold; margin-right: 10px; color: #333; }
+
+        /* 💡 ポップアップ（モーダル）のスタイル */
+        dialog { border: none; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); padding: 25px; width: 90%; max-width: 400px; }
+        dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+        .dialog-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; }
+        .btn-cancel { background-color: #e7e7e7; color: black; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🐣 ぴよマナ育児記録</h2>
+
+    <div class="quick-register-panel">
+        <div class="quick-register-title">⏱️ ワンクリック即時登録（現在の時刻で記録）</div>
+        <div class="quick-buttons">
+            <button type="button" class="btn-quick" onclick="quickRegister('おっぱい/ミルク')">🍼 ミルク</button>
+            <button type="button" class="btn-quick" onclick="quickRegister('おしっこ')">💧 おしっこ</button>
+            <button type="button" class="btn-quick" onclick="quickRegister('うんち')">💩 うんち</button>
+            <button type="button" class="btn-quick" onclick="quickRegister('睡眠')">💤 睡眠</button>
+            <button type="button" class="btn-quick" onclick="quickRegister('起きた')">☀️ 起きた</button>
+        </div>
+    </div>
+
+    <form th:action="@{/logs/add}" th:object="${newLog}" method="post">
+        <div class="form-group">
+            <label for="actionTime">日時</label>
+            <input type="datetime-local" id="actionTime" th:field="*{startTime}" />
+        </div>
+        <div class="form-group">
+            <label for="actionType">行動</label>
+            <select id="actionType" th:field="*{actionType}">
+                <option value="おっぱい/ミルク">おっぱい/ミルク</option>
+                <option value="おしっこ">おしっこ</option>
+                <option value="うんち">うんち</option>
+                <option value="睡眠">睡眠</option>
+                <option value="起きた">起きた</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="memo">メモ</label>
+            <input type="text" id="memo" th:field="*{memo}" placeholder="例: 160ml, まとめて出た" />
+        </div>
+        <button type="submit" class="btn-submit">記録する</button>
+    </form>
+
+    <div class="main-content">
+        <div class="timeline-section">
+            <h3>タイムライン</h3>
+            <ul>
+                <li th:each="log : ${logs}">
+                    <div>
+                        <span class="time" th:text="${#temporals.format(log.startTime, 'yyyy/MM/dd HH:mm')}">2026/06/24 12:00</span><br/>
+                        <span class="type" th:text="${log.actionType}">おしっこ</span>
+                        <span th:text="${log.memo}">詳細メモ</span>
+                    </div>
+                    <button type="button" class="btn-edit" 
+                            th:attr="onclick=|openEditModal('${log.id}', '${log.startTime}', '${log.actionType}', '${log.memo}')|">修正</button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="management-section">
+            <h3>データ管理</h3>
+            <p style="font-size: 0.85em; color: #666;">これまでのすべての記録を消去します。元に戻せません。</p>
+            <button type="button" class="btn-danger" onclick="openDeleteAllModal()">全削除する</button>
+        </div>
+    </div>
+</div>
+
+<dialog id="editDialog">
+    <h3>📝 記録の修正</h3>
+    <input type="hidden" id="editId" />
+    <div class="form-group">
+        <label>日時</label>
+        <input type="datetime-local" id="editStartTime" />
+    </div>
+    <div class="form-group">
+        <label>行動</label>
+        <select id="editActionType">
+            <option value="おっぱい/ミルク">おっぱい/ミルク</option>
+            <option value="おしっこ">おしっこ</option>
+            <option value="うんち">うんち</option>
+            <option value="睡眠">睡眠</option>
+            <option value="起きた">起きた</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>メモ</label>
+        <input type="text" id="editMemo" />
+    </div>
+    <div class="dialog-buttons">
+        <button type="button" class="btn-cancel" onclick="document.getElementById('editDialog').close()">キャンセル</button>
+        <button type="button" class="btn-submit" onclick="submitEdit()">更新</button>
+    </div>
+</dialog>
+
+<dialog id="deleteAllDialog">
+    <h3>⚠️ 本当に全削除しますか？</h3>
+    <p>これまでのすべての育児記録が完全に消去されます。この操作は取り消せません。</p>
+    <div class="dialog-buttons">
+        <button type="button" class="btn-cancel" onclick="document.getElementById('deleteAllDialog').close()">やめる</button>
+        <button type="button" class="btn-danger" onclick="submitDeleteAll()">本当に削除する</button>
+    </div>
+</dialog>
+
+<script>
+// クイック登録（既存のまま）
+function quickRegister(actionType) {
+    const formData = new URLSearchParams();
+    formData.append('type', actionType);
+    fetch('/logs/quick-add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => { if (data.status === 'success') location.reload(); })
+    .catch(err => alert('登録失敗: ' + err.message));
+}
+
+// 💡 修正ポップアップを開く
+function openEditModal(id, startTime, actionType, memo) {
+    document.getElementById('editId').value = id;
+    // LocalDateTimeの形式(yyyy-MM-ddTHH:mm:ss)をinput type="datetime-local"に適合させる
+    document.getElementById('editStartTime').value = startTime.substring(0, 16);
+    document.getElementById('editActionType').value = actionType;
+    document.getElementById('editMemo').value = memo;
+    document.getElementById('editDialog').showModal();
+}
+
+// 💡 修正処理をサーバーへ送信
+function submitEdit() {
+    const params = new URLSearchParams();
+    params.append('id', document.getElementById('editId').value);
+    params.append('startTime', document.getElementById('editStartTime').value);
+    params.append('actionType', document.getElementById('editActionType').value);
+    params.append('memo', document.getElementById('editMemo').value);
+
+    fetch('/logs/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            document.getElementById('editDialog').close();
+            location.reload(); // 再リロードによりJava側で降順最新ソートが実行される
+        } else {
+            alert(data.message);
+        }
+    });
+}
+
+// 💡 全削除ポップアップを開く
+function openDeleteAllModal() {
+    document.getElementById('deleteAllDialog').showModal();
+}
+
+// 💡 全削除処理をサーバーへ送信
+function submitDeleteAll() {
+    fetch('/logs/delete-all', { method: 'POST' })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            document.getElementById('deleteAllDialog').close();
+            location.reload();
+        }
+    });
+}
+</script>
+
+</body>
+</html>
